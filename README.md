@@ -1,12 +1,60 @@
-# Automated Inventory & Supply Chain Tracking System for Local Retailers (SEng 2206 — Group 03)
+# RetailFlow: Automated Inventory & Supply Chain Tracking System
 
-Full-stack retail inventory, barcode POS, supplier & purchase order lifecycle, and analytics application built with **React 18 + TypeScript + Tailwind CSS**, **Node.js 20 + Express + TypeScript**, and **PostgreSQL 16** (11 normalized tables).
+**SEng 2206 | Group 03**
+
+RetailFlow is a full-stack retail inventory, barcode Point of Sale (POS), supplier and purchase order management, and sales analytics platform built for local retailers. It is designed with a three-tier layered architecture, strict role-based access control (RBAC), atomic PostgreSQL transactions to prevent overselling, and an immutable audit trail.
 
 ---
 
-## Demo Login Accounts
+## Key Features
 
-All seeded accounts use password: **`Password123!`**
+- **POS Barcode Checkout:** USB/Bluetooth barcode scanner support, webcam/mobile scanning via `html5-qrcode`, manual SKU/name search fallback, real-time oversell prevention, multiple payment methods, discounts, and printable receipts.
+- **Product Catalog & Code 128 Labels:** Fast indexed barcode lookup (`< 500 ms`), category and stock-level filtering, automatic internal Code 128 barcode generation, and printable sticker label sheets via `jsbarcode`.
+- **Atomic Stock & Inventory Operations:** Row-locked (`FOR UPDATE`) PostgreSQL transactions for sales, direct stock-in, and mandatory-reason stock adjustments (`DAMAGED`, `EXPIRED`, `LOST`, `RETURN`) with a complete stock movement ledger.
+- **Suppliers & Partial Purchase Order Receiving:** Supplier directory with average delivery lead-time tracking, draft/sent PO workflows, partial delivery receiving, separate damaged-goods tracking, and perishable expiry updates.
+- **Automated Alerts & One-Click Reorder:** Real-time low-stock alerts (guaranteed duplicate-free via partial unique index), near-expiry tracking, and one-click draft PO generation from active alerts.
+- **Analytics & Report Exports:** Revenue, gross profit, inventory valuation, daily sales charts (Recharts), top-selling / slow-moving / near-expiry breakdowns, and RFC-4180 CSV and PDF report downloads.
+- **RBAC & Immutable Audit Trail:** Four distinct roles (`OWNER`, `INVENTORY_CLERK`, `CASHIER`, `ADMIN`) with server-side `cost_price` redaction for cashiers and a database trigger preventing `UPDATE` or `DELETE` on `audit_logs`.
+
+---
+
+## Screenshots
+
+### POS Barcode Checkout (`CASHIER` / `OWNER`)
+![POS Barcode Checkout](docs/screenshots/pos-checkout.jpg)
+
+### Price Lookup (`CASHIER` View with Cost Price Hidden)
+![Cashier Price Lookup](docs/screenshots/price-lookup.jpg)
+
+### Product Catalog (`INVENTORY_CLERK` / `OWNER` / `ADMIN`)
+![Product Catalog](docs/screenshots/product-catalog.jpg)
+
+### Printable Code 128 Barcode Label Sheet
+![Printable Code 128 Barcode Label Sheet](docs/screenshots/barcode-labels.jpg)
+
+### Inventory Operations, Alerts & Stock Movement Ledger
+![Inventory Operations and Alerts](docs/screenshots/inventory-ops.jpg)
+
+---
+
+## Architecture & Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend (`client/`)** | React 18, TypeScript, Vite, Tailwind CSS, Axios, React Router v6, Recharts, `html5-qrcode`, `jsbarcode`, Lucide Icons |
+| **Backend (`server/`)** | Node.js 20, Express, TypeScript, `pg` (`pg.Pool`), Zod, `bcryptjs`, `jsonwebtoken`, Helmet, CORS, Nodemailer, PDFKit, `csv-stringify` |
+| **Database** | PostgreSQL 16 (11 normalized tables, B-Tree and partial unique indexes, ACID transactions, immutability trigger) |
+| **Testing** | Vitest + Supertest (unit, API integration, and concurrent oversell tests) |
+| **Deployment** | Docker + Docker Compose (`web_proxy`, `api_server`, `postgres_db`, `db_backup`) and Render Blueprint (`render.yaml`) |
+
+### Backend Layering
+`routes` -> `middleware` -> `controllers` -> `services` -> `db` (parameterized SQL)
+
+---
+
+## Seeded Role Accounts
+
+The database seed (`server/db/seeds/demo_shop.sql`) provisions four role-based accounts for demonstration. Credentials are configured during seeding (`server/db/runMigrations.ts`):
 
 | Role | Username | Email | Landing Module |
 | :--- | :--- | :--- | :--- |
@@ -17,61 +65,56 @@ All seeded accounts use password: **`Password123!`**
 
 ---
 
-## Option A: Docker Compose (Recommended for Production / Demo)
+## Getting Started
 
-1. Copy `.env.example` to `.env` (optional; defaults are provided in `docker-compose.yml`).
-2. Start all 4 containers (`postgres_db`, `api_server`, `web_proxy`, `db_backup`):
+### Option 1: Docker Compose (Recommended)
+
+1. Copy `.env.example` to `.env` (optional; defaults are configured in `docker-compose.yml`).
+2. Build and start all four containers (`postgres_db`, `api_server`, `web_proxy`, `db_backup`):
    ```bash
-   docker compose up --build
+   docker compose up --build -d
    ```
-3. Open **http://localhost** in your browser. Migrations and demo seed data run idempotently on `api_server` startup.
+3. Open **http://localhost** in your browser. Database migrations and demo seed data run idempotently on `api_server` startup.
+
+### Option 2: Render Blueprint Deployment
+
+1. Push this repository to GitHub.
+2. In the Render Dashboard, open **New -> Blueprint**, select the repository, and apply `render.yaml` to provision `retail-inventory-db` (PostgreSQL 16), `retailflow-api` (Node Web Service), and `retailflow-web` (Static Site).
+
+### Option 3: Local Development (`npm run dev`)
+
+**Prerequisites:** Node.js 20+ and PostgreSQL 16.
+
+1. **Backend (`server/`):**
+   ```bash
+   cd server
+   cp ../.env.example .env
+   npm install
+   npm run migrate
+   npm run dev
+   ```
+   The API listens on `http://localhost:4000`.
+
+2. **Frontend (`client/`):**
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
+   The SPA runs on `http://localhost:5173` and proxies `/api` requests to port `4000`.
 
 ---
 
-## Option B: Local Development (`npm run dev`)
+## Automated Tests
 
-### Prerequisites
-- Node.js 20+
-- PostgreSQL 16 running locally (or `docker compose up -d postgres_db`)
-
-### 1. Backend (`server/`)
-```bash
-cd server
-cp ../.env.example .env   # Adjust DATABASE_URL if needed
-npm install
-npm run migrate           # Runs 001_schema.sql, 002_indexes.sql, and demo_shop.sql
-npm run dev               # Starts Express API on http://localhost:4000
-```
-
-### 2. Frontend (`client/`)
-```bash
-cd client
-npm install
-npm run dev               # Starts Vite dev server on http://localhost:5173
-```
-
----
-
-## Running Automated Tests
-
-Ensure PostgreSQL 16 is running and `DATABASE_URL` is configured in `server/.env` (or environment):
+With PostgreSQL 16 running and `DATABASE_URL` configured:
 
 ```bash
 cd server
 npm test
 ```
 
-Test suites:
-- `tests/unit.test.ts` — Cart math, gross profit, Code 128 barcode formatting, PO state transitions, RBAC checks.
-- `tests/api.integration.test.ts` — JWT auth, `CASHIER` `403` & `cost_price` hiding, `<500ms` barcode lookup, mandatory adjustment reason, PO creation from alert, partial PO receipt + damaged goods, CSV/PDF export.
-- `tests/stockTx.test.ts` — Simultaneous `POST /api/sales` race condition on last remaining unit (`201` vs `409 Conflict`, stock = `0`, single `OPEN` alert).
-
----
-
-## Live Presentation Demo Script
-
-1. **POS Checkout (`cashier`)**: Log in as `cashier`. Scan or enter barcode `6001001001015` (Cooking Oil 1L) or search by name. Try increasing quantity past available stock to show the red oversell guard. Complete a sale and print the receipt. Verify navigating to `/analytics` shows **Access Denied**.
-2. **Product Catalog & Barcodes (`clerk`)**: Log in as `clerk`. Notice `cost_price` is read-only. Create a new local product and click **Generate Code 128** + **Print Label Sheet**.
-3. **Partial PO Receiving (`clerk`)**: Open **Suppliers & POs → Receive Supplier Delivery**, select **`#PO1042`** (Rift Valley Wholesale), enter partial `received_now` and `damaged_now` quantities plus an expiry date, and confirm receipt. Verify good units increment stock while damaged units are tracked separately and the PO moves to `PARTIALLY_RECEIVED`.
-4. **Analytics & One-Click Reorder (`owner`)**: Log in as `owner`. View KPIs, Weekly Sales Bar Chart, Near-Expiry & Slow-Moving tabs, click **Reorder** on an active Low-Stock Alert to generate a draft PO, and export both **CSV** and **PDF** reports.
-5. **Users & Immutable Audit Trail (`admin`)**: Log in as `admin`. Toggle a user's active status or role and inspect the immutable `audit_logs` table.
+Test coverage across `server/tests/`:
+- `unit.test.ts`: Cart subtotal and discount math, gross profit calculation, internal Code 128 barcode formatting, PO state transitions, and RBAC helpers.
+- `api.integration.test.ts`: JWT authentication, `CASHIER` `403` and `cost_price` redaction, indexed barcode lookup (`< 500 ms`), mandatory adjustment reason validation, alert-to-PO creation, partial PO receipt with damaged goods exclusion, and CSV/PDF export headers.
+- `stockTx.test.ts`: Simultaneous `POST /api/sales` race condition on the last remaining unit (verifies one `201` sale, one `409 Conflict`, final stock of `0`, and a single `OPEN` low-stock alert).
