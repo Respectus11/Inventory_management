@@ -67,7 +67,11 @@ function resolveApiBaseUrl(): string {
   const raw = import.meta.env.VITE_API_URL?.trim();
   if (!raw) return '/api';
   const withProto = raw.startsWith('http://') || raw.startsWith('https://') ? raw : `https://${raw}`;
-  const clean = withProto.replace(/\/+$/, '');
+  const url = new URL(withProto);
+  if (!url.hostname.includes('.') && url.hostname !== 'localhost') {
+    url.hostname = `${url.hostname}.onrender.com`;
+  }
+  const clean = url.toString().replace(/\/+$/, '');
   return clean.endsWith('/api') ? clean : `${clean}/api`;
 }
 
