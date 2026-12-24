@@ -1,0 +1,83 @@
+services:
+  postgres_db:
+    image: postgres:16-alpine
+    container_name: retail_postgres_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-retail_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retail_secret_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-retail_inventory}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-retail_admin} -d ${POSTGRES_DB:-retail_inventory}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - retail_net
+
+  api_server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: retail_api_server
+    restart: unless-stopped
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-retail_admin}:${POSTGRES_PASSWORD:-retail_secret_pass}@postgres_db:5432/${POSTGRES_DB:-retail_inventory}
+      JWT_SECRET: ${JWT_SECRET:-change_this_to_a_long_random_secret_in_production}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+      RUN_SEED_ON_START: "true"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-alerts@localshop.local}
+    expose:
+      - "4000"
+    networks:
+      - retail_net
+
+  web_proxy:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: retail_web_proxy
+    restart: unless-stopped
+    depends_on:
+      - api_server
+    ports:
+      - "80:80"
+    networks:
+      - retail_net
+
+  db_backup:
+    image: postgres:16-alpine
+    container_name: retail_db_backup
+    restart: unless-stopped
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres_db
+      PGUSER: ${POSTGRES_USER:-retail_admin}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-retail_secret_pass}
+      PGDATABASE: ${POSTGRES_DB:-retail_inventory}
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup.sh:/scripts/backup.sh:ro
+    entrypoint: ["/bin/sh", "-c", "chmod +x /scripts/backup.sh; while true; do /scripts/backup.sh; sleep 86400; done"]
+    networks:
+      - retail_net
+
+volumes:
+  pg_data:
+
+networks:
+  retail_net:
+    driver: bridge
