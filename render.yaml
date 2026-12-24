@@ -44,4 +44,7 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        value: https://retailflow-api.onrender.com/api
+        fromService:
+          type: web
+          name: retailflow-api
+          property: host
