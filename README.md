@@ -1,6 +1,6 @@
 # RetailFlow: Automated Inventory & Supply Chain Tracking System
 
-**SEng 2206 | Group 03**
+** Group 03**
 
 RetailFlow is a full-stack retail inventory, barcode Point of Sale (POS), supplier and purchase order management, and sales analytics platform built for local retailers. It is designed with a three-tier layered architecture, strict role-based access control (RBAC), atomic PostgreSQL transactions to prevent overselling, and an immutable audit trail.
 
